@@ -220,6 +220,20 @@ runs:
             python3 "${{ github.workspace }}/.github/scripts/susfs_618_namespace_mnt_t_flags.py" \
               "$PWD" "50_add_susfs_in_gki-${{ inputs.version }}.patch"
           fi
+          # 5.10.276 backports fe7a451081 ("fs/stat.c: avoid harmless garbage
+          # value problem in vfs_statx_path()"), which inserts an error check
+          # between vfs_getattr() and the stat->mnt_id assignment the SUSFS
+          # fs/stat.c hunk anchors on, so that hunk rejected on every 5.10 leg:
+          #   Hunk #6 FAILED at 254.
+          #   1 out of 6 hunks FAILED -- saving rejects to file fs/stat.c.rej
+          # Same treatment as the 6.18 clone_mnt() hunk: rewrite the hunk's
+          # pre-image to the shape this tree has, no-op on older sublevels.
+          case "${{ inputs.version }}" in
+            android12-5.10|android13-5.10)
+              python3 "${{ github.workspace }}/.github/scripts/susfs_510_stat_vfs_getattr_err.py" \
+                "$PWD" "50_add_susfs_in_gki-${{ inputs.version }}.patch"
+              ;;
+          esac
           # Deliberately no --forward (PR #342 uses --batch --forward here):
           # a reversed/already-applied hunk must fail loudly, not be skipped.
           patch -p1 < 50_add_susfs_in_gki-${{ inputs.version }}.patch
